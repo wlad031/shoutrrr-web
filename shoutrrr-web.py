@@ -189,6 +189,60 @@ def send():
     return jsonify({"status": "error", "message": "Notification failed"}), 500
 
 
+@app.route("/notify", methods=["POST"])
+@require_api_key
+def apprise_notify():
+    """Accept the documented, configured-destination subset of Apprise API."""
+    def error(message, status=400):
+        return jsonify({"error": message, "details": []}), status
+
+    # Do not silently accept Apprise features that this adapter cannot honor.
+    if (request.args or any(mimetype == "text/event-stream" and quality > 0
+                   for mimetype, quality in request.accept_mimetypes)
+            or any(key.lower().startswith("x-apprise-") for key in request.headers.keys())):
+        return error("Apprise query parameters and headers are not supported")
+    if request.mimetype == "application/json":
+        data = request.get_json(silent=True)
+    elif request.mimetype in ("application/x-www-form-urlencoded", "multipart/form-data"):
+        if request.files or any(len(values) != 1 for _, values in request.form.lists()):
+            return error("Attachments and repeated fields are not supported")
+        data = request.form.to_dict()
+    elif request.mimetype == "text/plain":
+        data = {"body": request.get_data(as_text=True)}
+    else:
+        return error("Unsupported content type")
+    if not isinstance(data, dict):
+        return error("Expected an object")
+    if set(data) - {"body", "title", "tag", "type", "format"}:
+        return error("Unsupported notification field")
+    body = data.get("body")
+    title = data.get("title", "")
+    tag = data.get("tag", "")
+    if not isinstance(body, str) or not body.strip():
+        return error("A non-empty body is required")
+    if not isinstance(title, str) or not isinstance(tag, str):
+        return error("Title and tag must be strings")
+    if data.get("type", "info") != "info" or data.get("format", "text") != "text":
+        return error("Only info notifications in text format are supported")
+    if tag and tag != "all" and not re.fullmatch(r"[A-Za-z0-9_.-]+", tag):
+        return error("Only a single tag is supported")
+    message = f"{title}\n{body}" if title else body
+    selected_config = (
+        {name: {**service, "is_default": True} for name, service in config.items()}
+        if tag == "all" else config
+    )
+    try:
+        results = send_notification(shoutrrr, selected_config, message, [tag] if tag and tag != "all" else None)
+    except OSError:
+        app.logger.exception("Unable to execute notification delivery")
+        return error("One or more notifications failed", 424)
+    if not results:
+        return error("No matching configured destinations")
+    if not all(result["success"] for result in results):
+        return error("One or more notifications failed", 424)
+    return jsonify({"error": None, "details": []}), 200
+
+
 def main():
     verify_shoutrrr_installed(shoutrrr)
     verify_urls(shoutrrr, config)
