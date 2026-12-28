@@ -137,6 +137,21 @@ curl -X POST http://localhost:80/send \
   }'
 ```
 
+#### Apprise-compatible notifications
+
+`POST /notify` implements a **subset** of the stateless [Apprise API 2.4.0 notification schema](https://github.com/caronc/apprise-api/blob/86ae26bca99c583bdca911ee06fd8a8b0e6aa519/swagger.yaml). It uses the same API-key authentication as `/send` and sends only to destinations configured in this service. For example:
+
+```bash
+curl -X POST http://localhost:80/notify \
+  -H 'Content-Type: application/json' \
+  -H 'Authorization: token your-api-key' \
+  -d '{"body":"CPU usage high", "title":"Alert", "tag":"alert"}'
+```
+
+JSON, URL-encoded and multipart forms accept a required non-empty string `body` and optional string `title` and `tag`. Plain `text/plain` bodies are also accepted. A title is prepended to the body with a newline. With no tag, the configured defaults are selected; `all` selects all configured destinations, and a single tag selects matching configured destinations. A successful response is HTTP 200 with JSON `{"error": null, "details": []}`. Invalid or unsupported input and no matching destinations return HTTP 400; a complete or partial delivery failure returns HTTP 424. Errors use the same JSON shape with a non-null `error`. Authentication failures retain the existing service response.
+
+This is not a full Apprise server: request-provided URLs, saved configurations, attachments, templates, tag expressions, query parameters, `X-Apprise-*` headers, streaming, HTML/Markdown, and notification types other than `info` are not supported and are rejected. Only `format: "text"` and `type: "info"` may be supplied. Responses are JSON rather than negotiated logs. Existing `/send` behavior is unchanged.
+
 ### Configuration
 
 The application uses a YAML configuration file to define notification services:

@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.3.0
+
+### Added
+- A configured-destination stateless Apprise-compatible notification endpoint.
+
 ## [0.2.3](https://github.com/wlad031/shoutrrr-web/releases/tag/v0.2.3) - 2025-02-23
 
 ### Changed
