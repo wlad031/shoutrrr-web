@@ -154,3 +154,37 @@ def test_local_delivery_reaps_a_timed_out_process(tmp_path, monkeypatch):
     elapsed = time.monotonic() - start
     assert 0.15 <= elapsed < 3
     assert response.json['status'] == 'send_failed'
+
+def test_nul_message_returns_json_error_and_never_runs_delivery(tmp_path, monkeypatch):
+    config = tmp_path / 'config.yml'
+    config.write_text('target:\n  url: "generic://test"\n  tags: [alerts]\n')
+    (tmp_path / 'example.lua').write_text('function transform(event, ctx) return {message=event.text, tags={"alerts"}} end')
+    monkeypatch.setenv('CONFIG_PATH', str(config))
+    monkeypatch.setenv('SCRIPTS_DIR', str(tmp_path))
+    monkeypatch.setenv('WEBHOOK_ROUTER_ENABLED', 'true')
+    spec = importlib.util.spec_from_file_location('combined_nul', Path(__file__).parents[1] / 'shoutrrr-web.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    with patch.object(module.subprocess, 'run') as run:
+        response = module.app.test_client().post('/webhook/example', json={'text': 'bad\x00message'})
+    assert response.status_code == 400
+    assert response.is_json
+    assert 'error' in response.json
+    run.assert_not_called()
+
+
+def test_suppressed_nul_message_remains_ignored(tmp_path, monkeypatch):
+    config = tmp_path / 'config.yml'
+    config.write_text('target:\n  url: "generic://test"\n  tags: [alerts]\n')
+    (tmp_path / 'example.lua').write_text('function transform(event, ctx) return {message=event.text, tags={"alerts"}, send=false} end')
+    monkeypatch.setenv('CONFIG_PATH', str(config))
+    monkeypatch.setenv('SCRIPTS_DIR', str(tmp_path))
+    monkeypatch.setenv('WEBHOOK_ROUTER_ENABLED', 'true')
+    spec = importlib.util.spec_from_file_location('combined_nul_ignored', Path(__file__).parents[1] / 'shoutrrr-web.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    with patch.object(module.subprocess, 'run') as run:
+        response = module.app.test_client().post('/webhook/example', json={'text': 'bad\x00message'})
+    assert response.status_code == 200
+    assert response.json['status'] == 'ignored'
+    run.assert_not_called()

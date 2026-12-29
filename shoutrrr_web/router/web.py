@@ -75,6 +75,8 @@ def create_blueprint(settings, shoutrrr, scripts=None, transformer=None):
                 return jsonify(
                     {"status": "ignored", "script": script_name, "payload": payload}
                 )
+            if "\x00" in payload["message"]:
+                raise ValueError("Notification message contains a NUL character")
         except FileNotFoundError as exc:
             return jsonify({"error": str(exc)}), 404
         except Exception as exc:
@@ -92,6 +94,10 @@ def create_blueprint(settings, shoutrrr, scripts=None, transformer=None):
                     "error": "Notification delivery failed",
                 }
             )
+        except Exception:
+            # Preserve the legacy JSON 400 contract for invalid delivery inputs.
+            current_app.logger.warning("invalid notification delivery input")
+            return jsonify({"error": "Invalid notification delivery input"}), 400
         return jsonify(
             {
                 "status": "sent",
