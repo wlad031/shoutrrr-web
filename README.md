@@ -204,6 +204,14 @@ pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
+If the system Python lacks `ensurepip`, use `uv` instead:
+
+```bash
+uv venv --python 3.14 .venv
+uv pip install --python .venv/bin/python -r requirements-dev.txt
+.venv/bin/python -m pytest -q
+```
+
 The tests use temporary configuration and mock notification delivery; they do not send messages.
 
 ## Contributing
