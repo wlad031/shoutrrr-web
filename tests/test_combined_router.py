@@ -132,3 +132,25 @@ def test_webhook_timeout_returns_sanitized_failure(tmp_path, monkeypatch):
     assert response.status_code == 200
     assert response.json['status'] == 'send_failed'
     assert 'generic://secret' not in response.get_data(as_text=True)
+
+def test_local_delivery_reaps_a_timed_out_process(tmp_path, monkeypatch):
+    import time
+    config = tmp_path / 'config.yml'
+    config.write_text('target:\n  url: "generic://test"\n  tags: [alerts]\n')
+    binary = tmp_path / 'slow-shoutrrr'
+    binary.write_text('#!/usr/bin/env python3\nimport time\ntime.sleep(10)\n')
+    binary.chmod(0o755)
+    (tmp_path / 'example.lua').write_text('function transform(event, ctx) return {message="hello", tags={"alerts"}} end')
+    monkeypatch.setenv('CONFIG_PATH', str(config))
+    monkeypatch.setenv('SCRIPTS_DIR', str(tmp_path))
+    monkeypatch.setenv('WEBHOOK_ROUTER_ENABLED', 'true')
+    monkeypatch.setenv('SHOUTRRR_BINARY', str(binary))
+    monkeypatch.setenv('REQUEST_TIMEOUT', '0.2')
+    spec = importlib.util.spec_from_file_location('combined_real_timeout', Path(__file__).parents[1] / 'shoutrrr-web.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    start = time.monotonic()
+    response = module.app.test_client().post('/webhook/example', json={})
+    elapsed = time.monotonic() - start
+    assert 0.15 <= elapsed < 3
+    assert response.json['status'] == 'send_failed'
