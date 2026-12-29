@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.7.0](https://github.com/wlad031/shoutrrr-web/releases/tag/0.7.0) - 2026-12-29
+
+### Changed
+- Use the maintained nicholas-fedor/shoutrrr fork, version 0.29.0, in the container image for AMD64 and ARM64.
+- Publish multi-architecture images after binary smoke checks and integration tests.
+
+### Added
+- Optional real-binary integration tests using local fake ntfy and Telegram services.
+
 ## [0.6.2](https://github.com/wlad031/shoutrrr-web/releases/tag/0.6.2) - 2026-12-29
 
 ### Fixed

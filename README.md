@@ -81,7 +81,7 @@ You can run shoutrrr-web using Docker Compose. Here's a basic example:
 version: '3'
 services:
   shoutrrr-web:
-    image: ghcr.io/wlad031/shoutrrr-web:0.3.1
+    image: ghcr.io/wlad031/shoutrrr-web:0.7.0
     environment:
       - PORT=80
       - CONFIG_PATH=/config/config.yml
@@ -214,7 +214,13 @@ uv pip install --python .venv/bin/python -r requirements-dev.txt
 .venv/bin/python -m pytest -q
 ```
 
-The tests use temporary configuration and mock notification delivery; they do not send messages.
+The tests use temporary configuration and mock notification delivery; they do not send messages to real providers. To also exercise a real Shoutrrr binary against local fake ntfy and Telegram servers, run:
+
+```bash
+SHOUTRRR_TEST_BINARY=/path/to/shoutrrr .venv/bin/python -m pytest -q
+```
+
+The container image uses the maintained [nicholas-fedor/shoutrrr](https://github.com/nicholas-fedor/shoutrrr) fork, pinned to v0.29.0.
 
 ## Contributing
 
