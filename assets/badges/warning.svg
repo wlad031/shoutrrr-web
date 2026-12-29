@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="326" height="28" viewBox="0 0 326 28" role="img" aria-labelledby="title">
+  <title id="title">Warning: THIS PROJECT IS VIBECODED</title>
+  <path fill="#282828" d="M0 0h102v28H0z"/>
+  <rect x="102" width="224" height="28" fill="#FABD2F"/>
+  <path fill="#FABD2F" d="M18 5 27 22H9Z"/>
+  <path stroke="#282828" stroke-width="2" d="M18 11v5m0 1.5v2"/>
+  <g font-family="DejaVu Sans Mono,Consolas,monospace" font-size="12" font-weight="700">
+    <text x="34" y="18.5" fill="#EBDBB2" textLength="56" lengthAdjust="spacingAndGlyphs">WARNING</text>
+    <text x="114" y="18.5" fill="#282828" textLength="200" lengthAdjust="spacingAndGlyphs">THIS PROJECT IS VIBECODED</text>
+  </g>
+</svg>

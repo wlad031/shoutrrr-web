@@ -1,9 +1,11 @@
 # shoutrrr-web
 
-[![GitHub release (latest by date)](https://img.shields.io/github/v/release/wlad031/shoutrrr-web)](https://github.com/wlad031/shoutrrr-web/releases)
-[![Docker Pulls](https://img.shields.io/docker/pulls/wlad031/shoutrrr-web)](https://hub.docker.com/r/wlad031/shoutrrr-web)
-[![License](https://img.shields.io/github/license/wlad031/shoutrrr-web)](https://github.com/wlad031/shoutrrr-web/blob/master/LICENSE)
-[![GitHub issues](https://img.shields.io/github/issues/wlad031/shoutrrr-web)](https://github.com/wlad031/shoutrrr-web/issues)
+[![GitHub release (latest by date)](https://img.shields.io/github/v/release/wlad031/shoutrrr-web?style=for-the-badge&label=release&labelColor=282828&color=B8BB26&logo=github&logoColor=EBDBB2)](https://github.com/wlad031/shoutrrr-web/releases)
+[![Docker Pulls](https://img.shields.io/docker/pulls/wlad031/shoutrrr-web?style=for-the-badge&label=pulls&labelColor=282828&color=83A598&logo=docker&logoColor=EBDBB2)](https://hub.docker.com/r/wlad031/shoutrrr-web)
+[![License](https://img.shields.io/github/license/wlad031/shoutrrr-web?style=for-the-badge&label=license&labelColor=282828&color=D3869B)](https://github.com/wlad031/shoutrrr-web/blob/master/LICENSE)
+[![GitHub issues](https://img.shields.io/github/issues/wlad031/shoutrrr-web?style=for-the-badge&label=issues&labelColor=282828&color=FE8019&logo=github&logoColor=EBDBB2)](https://github.com/wlad031/shoutrrr-web/issues)
+
+![Warning: This project is vibecoded](assets/badges/warning.svg)
 
 A Flask-based web interface for the [Shoutrrr](https://containrrr.dev/shoutrrr/) notification router, enabling HTTP-based access to various notification services.
 
