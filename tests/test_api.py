@@ -48,6 +48,9 @@ def test_apprise_json_success_and_auth(client, app):
     with patch.object(app.subprocess, 'run') as run:
         response = client.post('/notify', json={'body': 'hello'}, headers=AUTH)
     assert response.status_code == 200
+    assert response.is_json
+    assert response.json['error'] is None
+    assert isinstance(response.json['details'], list)
     assert run.call_args.args[0] == ['shoutrrr', 'send', '--url', 'generic://default', '--message', 'hello']
 
 
@@ -74,12 +77,18 @@ def test_apprise_rejects_invalid_or_unsupported_requests(client, app, payload):
     with patch.object(app.subprocess, 'run') as run:
         response = client.post('/notify', data=json.dumps(payload), content_type='application/json', headers=AUTH)
     assert response.status_code == 400
+    assert response.is_json
+    assert isinstance(response.json['error'], str) and response.json['error']
+    assert isinstance(response.json['details'], list)
     run.assert_not_called()
 
 
 def test_apprise_delivery_failures(client, app):
     with patch.object(app, 'send_notification', return_value=[{'success': True}, {'success': False}]):
-        assert client.post('/notify', json={'body': 'hello'}, headers=AUTH).status_code == 424
+        response = client.post('/notify', json={'body': 'hello'}, headers=AUTH)
+        assert response.status_code == 424
+        assert isinstance(response.json['error'], str) and response.json['error']
+        assert isinstance(response.json['details'], list)
     with patch.object(app, 'send_notification', return_value=[]):
         assert client.post('/notify', json={'body': 'hello'}, headers=AUTH).status_code == 400
 

@@ -184,6 +184,19 @@ service2:
 - `PORT`: Server port (default: 80)
 - `SHOUTRRR_BINARY`: Path to the Shoutrrr binary (default: "shoutrrr")
 
+### Running tests
+
+Create a Python virtual environment, install the development dependencies, and run the test suite:
+
+```bash
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+The tests use temporary configuration and mock notification delivery; they do not send messages.
+
 ## Contributing
 
 Contributions are welcome! Please feel free to submit a Pull Request.

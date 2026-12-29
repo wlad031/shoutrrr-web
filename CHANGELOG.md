@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.4.0
+
+### Changed
+- Publish container images using the GitHub Actions token with package permissions.
+
 ## 0.3.0
 
 ### Added
