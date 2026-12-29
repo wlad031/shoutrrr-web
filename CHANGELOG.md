@@ -2,13 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
-## 0.5.0
+## 0.3.1
 
 ### Fixed
 - Validate Apprise message text and isolate formatting between destinations.
 - Pin tag-triggered image builds to the triggering commit.
-
-## 0.4.0
 
 ### Changed
 - Publish container images using the GitHub Actions token with package permissions.
