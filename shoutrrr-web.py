@@ -110,7 +110,7 @@ def verify_urls(shoutrrr, config):
             exit(1)
         try:
             app.logger.info("Verifying destination %s", service.get("name"))
-            output = subprocess.run(
+            subprocess.run(
                 [shoutrrr, "verify", "--url", url],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
@@ -118,7 +118,7 @@ def verify_urls(shoutrrr, config):
                 check=True,
             )
             app.logger.info("Verification successful for destination %s", service.get("name"))
-        except subprocess.CalledProcessError as e:
+        except subprocess.CalledProcessError:
             app.logger.error(
                 "Verification failed for destination %s", service.get("name")
             )
@@ -184,7 +184,7 @@ def send_notification(shoutrrr, config, message, tags=None, *, independent_messa
             )
             app.logger.info(f"Message sent successfully to {name}")
             res.append({"url": url, "success": True})
-        except subprocess.CalledProcessError as e:
+        except subprocess.CalledProcessError:
             app.logger.error("Error sending message to destination %s", name)
             res.append({"url": url, "success": False})
     return res
