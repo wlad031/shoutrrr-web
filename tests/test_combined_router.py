@@ -67,3 +67,68 @@ def test_destination_urls_are_not_logged_during_startup(tmp_path, monkeypatch, c
     with patch.object(module.subprocess, 'run'):
         module.verify_urls('shoutrrr', module.config)
     assert 'secret-token' not in caplog.text
+
+def test_webhook_delivery_oserror_returns_send_failed(tmp_path, monkeypatch):
+    config = tmp_path / 'config.yml'
+    config.write_text('target:\n  url: "generic://test"\n  tags: [alerts]\n')
+    (tmp_path / 'example.lua').write_text('function transform(event, ctx) return {message="hello", tags={"alerts"}} end')
+    monkeypatch.setenv('CONFIG_PATH', str(config))
+    monkeypatch.setenv('SCRIPTS_DIR', str(tmp_path))
+    monkeypatch.setenv('WEBHOOK_ROUTER_ENABLED', 'true')
+    spec = importlib.util.spec_from_file_location('combined_missing_binary', Path(__file__).parents[1] / 'shoutrrr-web.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    with patch.object(module.subprocess, 'run', side_effect=FileNotFoundError('secret executable path')):
+        response = module.app.test_client().post('/webhook/example', json={})
+    assert response.status_code == 200
+    assert response.json['status'] == 'send_failed'
+    assert 'secret executable path' not in response.get_data(as_text=True)
+
+
+def test_webhook_script_read_oserror_is_transform_failure(tmp_path, monkeypatch):
+    config = tmp_path / 'config.yml'
+    config.write_text('target:\n  url: "generic://test"\n  is_default: true\n')
+    monkeypatch.setenv('CONFIG_PATH', str(config))
+    monkeypatch.setenv('SCRIPTS_DIR', str(tmp_path))
+    monkeypatch.setenv('WEBHOOK_ROUTER_ENABLED', 'true')
+    spec = importlib.util.spec_from_file_location('combined_read_error', Path(__file__).parents[1] / 'shoutrrr-web.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    with patch('shoutrrr_web.router.lua.LuaTransformer.transform', side_effect=OSError('read failed')):
+        response = module.app.test_client().post('/webhook/example', json={})
+    assert response.status_code == 400
+    assert response.json['error'] == 'read failed'
+
+
+def test_webhook_delivery_has_one_fanout_deadline(tmp_path, monkeypatch):
+    config = tmp_path / 'config.yml'
+    config.write_text('first:\n  url: "generic://one"\n  tags: [alerts]\nsecond:\n  url: "generic://two"\n  tags: [alerts]\n')
+    (tmp_path / 'example.lua').write_text('function transform(event, ctx) return {message="hello", tags={"alerts"}} end')
+    monkeypatch.setenv('CONFIG_PATH', str(config))
+    monkeypatch.setenv('SCRIPTS_DIR', str(tmp_path))
+    monkeypatch.setenv('WEBHOOK_ROUTER_ENABLED', 'true')
+    monkeypatch.setenv('REQUEST_TIMEOUT', '10')
+    spec = importlib.util.spec_from_file_location('combined_deadline', Path(__file__).parents[1] / 'shoutrrr-web.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    with patch.object(module.time, 'monotonic', side_effect=[100, 101, 105]), patch.object(module.subprocess, 'run') as run:
+        response = module.app.test_client().post('/webhook/example', json={})
+    assert response.json['status'] == 'sent'
+    assert [call.kwargs['timeout'] for call in run.call_args_list] == [9, 5]
+
+def test_webhook_timeout_returns_sanitized_failure(tmp_path, monkeypatch):
+    import subprocess
+    config = tmp_path / 'config.yml'
+    config.write_text('target:\n  url: "generic://secret"\n  tags: [alerts]\n')
+    (tmp_path / 'example.lua').write_text('function transform(event, ctx) return {message="hello", tags={"alerts"}} end')
+    monkeypatch.setenv('CONFIG_PATH', str(config))
+    monkeypatch.setenv('SCRIPTS_DIR', str(tmp_path))
+    monkeypatch.setenv('WEBHOOK_ROUTER_ENABLED', 'true')
+    spec = importlib.util.spec_from_file_location('combined_timeout', Path(__file__).parents[1] / 'shoutrrr-web.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    with patch.object(module.subprocess, 'run', side_effect=subprocess.TimeoutExpired('generic://secret', 10)):
+        response = module.app.test_client().post('/webhook/example', json={})
+    assert response.status_code == 200
+    assert response.json['status'] == 'send_failed'
+    assert 'generic://secret' not in response.get_data(as_text=True)

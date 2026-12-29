@@ -1,4 +1,6 @@
 import subprocess
+import time
+import math
 import os
 import json
 import yaml
@@ -162,10 +164,11 @@ def choose_services(config, tags=None):
     return result
 
 
-def send_notification(shoutrrr, config, message, tags=None, *, independent_messages=False):
+def send_notification(shoutrrr, config, message, tags=None, *, independent_messages=False, timeout=None):
     """Send a notification using the shoutrrr binary based on tags."""
 
     target_services = choose_services(config, tags)
+    deadline = time.monotonic() + timeout if timeout is not None else None
 
     res = []
     for name, service in target_services:
@@ -175,15 +178,24 @@ def send_notification(shoutrrr, config, message, tags=None, *, independent_messa
             prepared_message = prepare_message(message, service)
             if not independent_messages:
                 message = prepared_message
+            options = {}
+            if deadline is not None:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError("Notification delivery timed out")
+                options["timeout"] = remaining
             subprocess.run(
                 [shoutrrr, "send", "--url", url, "--message", prepared_message],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,
                 check=True,
+                **options,
             )
             app.logger.info(f"Message sent successfully to {name}")
             res.append({"url": url, "success": True})
+        except subprocess.TimeoutExpired as exc:
+            raise TimeoutError("Notification delivery timed out") from exc
         except subprocess.CalledProcessError:
             app.logger.error("Error sending message to destination %s", name)
             res.append({"url": url, "success": False})
@@ -286,8 +298,13 @@ def apprise_notify():
 class LocalDelivery:
     """Deliver router payloads without an HTTP request to this application."""
 
+    def __init__(self, timeout):
+        if not math.isfinite(timeout) or timeout <= 0:
+            raise ValueError("REQUEST_TIMEOUT must be finite and positive")
+        self.timeout = timeout
+
     def send(self, payload):
-        results = send_notification(shoutrrr, config, payload["message"], payload.get("tags"))
+        results = send_notification(shoutrrr, config, payload["message"], payload.get("tags"), timeout=self.timeout)
         succeeded = sum(result["success"] for result in results)
         if results and succeeded == len(results):
             return {"status": "success", "message": "Notification sent"}
@@ -301,7 +318,8 @@ def register_webhooks(application):
     from shoutrrr_web.router.config import Settings
     from shoutrrr_web.router.web import create_blueprint
 
-    application.register_blueprint(create_blueprint(Settings.from_env(), LocalDelivery()))
+    settings = Settings.from_env()
+    application.register_blueprint(create_blueprint(settings, LocalDelivery(settings.request_timeout)))
 
 
 if os.getenv("WEBHOOK_ROUTER_ENABLED", "").lower() in ("1", "true", "yes", "on"):

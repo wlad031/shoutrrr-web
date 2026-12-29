@@ -75,22 +75,23 @@ def create_blueprint(settings, shoutrrr, scripts=None, transformer=None):
                 return jsonify(
                     {"status": "ignored", "script": script_name, "payload": payload}
                 )
-            result = shoutrrr.send(payload)
         except FileNotFoundError as exc:
             return jsonify({"error": str(exc)}), 404
-        except OSError as exc:
-            current_app.logger.exception("failed to send shoutrrr message")
+        except Exception as exc:
+            current_app.logger.exception("webhook transform failed")
+            return jsonify({"error": str(exc)}), 400
+        try:
+            result = shoutrrr.send(payload)
+        except OSError:
+            current_app.logger.warning("failed to send shoutrrr message")
             return jsonify(
                 {
                     "status": "send_failed",
                     "script": script_name,
                     "payload": payload,
-                    "error": str(exc),
+                    "error": "Notification delivery failed",
                 }
             )
-        except Exception as exc:
-            current_app.logger.exception("webhook transform failed")
-            return jsonify({"error": str(exc)}), 400
         return jsonify(
             {
                 "status": "sent",

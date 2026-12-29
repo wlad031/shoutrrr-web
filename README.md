@@ -157,6 +157,8 @@ This is not a full Apprise server: request-provided URLs, saved configurations, 
 
 Set `WEBHOOK_ROUTER_ENABLED=1` to enable the optional router and mount a directory of Lua scripts at `SCRIPTS_DIR` (default `/scripts`). The first path segment in `POST /webhook/<route>` selects `<segment>.lua`; the full route is available as `ctx.route`. Each script defines `transform(event, ctx)` and returns a table with non-empty `message`, optional `tags` (default `alerts`), and optional `send = false` to suppress delivery. Notifications use this application's configured destinations directly.
 
+`REQUEST_TIMEOUT` sets the positive, finite delivery deadline in seconds across all destinations for one webhook (default 10). Set the dispatcher HTTP timeout and reclaim interval longer than this deadline, allowing additional time for Lua execution and network overhead. `/send` and `/notify` are unaffected.
+
 The router also exposes `GET /scripts`, `GET /scripts/<name>`, `POST /scripts/<name>/test`, `PUT /scripts/<name>`, and `DELETE /scripts/<name>`. Writes and deletes require `ROUTER_ADMIN_TOKEN` and an `X-Admin-Token` or `Authorization: Bearer` header; with no admin token they are disabled. Script reads, tests, and webhook execution are unauthenticated, as in the standalone router. Restrict network access and do not store credentials in scripts. Mount the directory read-only when scripts are managed outside the application. Lua execution is subject to an allocation limit and a CPU-time hook; these are not a substitute for process isolation or ingress resource controls.
 
 ### Configuration
