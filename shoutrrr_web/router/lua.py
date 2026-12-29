@@ -1,3 +1,4 @@
+import time
 from typing import Any
 
 from common_python.lua import from_lua, to_lua
@@ -14,9 +15,9 @@ class LuaTransformer:
         # The hook remains outside the script environment, so scripts cannot remove it.
         # Bound both Lua allocations and CPU time for untrusted webhook inputs.
         lua = LuaRuntime(unpack_returned_tuples=True, max_memory=16 * 1024 * 1024)
-        lua.eval("function(seconds) local clock = os.clock; local deadline = clock() + seconds; "
+        lua.eval("function(clock, seconds) local deadline = clock() + seconds; "
                  "debug.sethook(function() if clock() > deadline then "
-                 "error('Lua execution time limit exceeded') end end, '', 10000) end")(2)
+                 "error('Lua execution time limit exceeded') end end, '', 10000) end")(time.thread_time, 2)
         safe_globals = lua.table_from(
             {
                 "string": lua.globals().string,
