@@ -79,11 +79,12 @@ You can run shoutrrr-web using Docker Compose. Here's a basic example:
 version: '3'
 services:
   shoutrrr-web:
-    image: ghcr.io/wlad031/shoutrrr-web:0.2.3
+    image: ghcr.io/wlad031/shoutrrr-web:0.4.0
     environment:
       - PORT=80
       - CONFIG_PATH=/config/config.yml
       - API_KEYS_FILE=/config/api_keys.txt
+      - AUTH_ENABLED=1
     volumes:
       - ./config:/config
     ports:
@@ -139,7 +140,7 @@ curl -X POST http://localhost:80/send \
 
 #### Apprise-compatible notifications
 
-`POST /notify` implements a **subset** of the stateless [Apprise API 2.4.0 notification schema](https://github.com/caronc/apprise-api/blob/86ae26bca99c583bdca911ee06fd8a8b0e6aa519/swagger.yaml). It uses the same API-key authentication as `/send` and sends only to destinations configured in this service. For example:
+`POST /notify` implements a **subset** of the stateless [Apprise API 2.4.0 notification schema](https://github.com/caronc/apprise-api/blob/86ae26bca99c583bdca911ee06fd8a8b0e6aa519/swagger.yaml). It uses the same API-key authentication as `/send` when `AUTH_ENABLED` is set and sends only to destinations configured in this service. Authentication is disabled when `AUTH_ENABLED` is unset. For example:
 
 ```bash
 curl -X POST http://localhost:80/notify \

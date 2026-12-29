@@ -16,3 +16,9 @@ def test_release_workflow_uses_scoped_github_token_and_accepts_existing_tags():
     assert 'inputs.tag' in checkout['with']['ref']
     build = next(step for step in steps if step.get('uses', '').startswith('docker/build-push-action@'))
     assert 'inputs.tag' in build['with']['tags']
+
+
+def test_tag_push_checkout_pins_event_commit():
+    workflow = yaml.load(Path('.github/workflows/build-push-image.yml').read_text(), Loader=yaml.BaseLoader)
+    checkout = next(step for step in workflow['jobs']['build']['steps'] if step.get('uses', '').startswith('actions/checkout@'))
+    assert 'github.sha' in checkout['with']['ref']
