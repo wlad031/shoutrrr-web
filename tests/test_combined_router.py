@@ -1,0 +1,69 @@
+import importlib.util
+from pathlib import Path
+from unittest.mock import patch
+
+
+def test_webhook_delivers_via_local_shoutrrr(tmp_path, monkeypatch):
+    config = tmp_path / 'config.yml'
+    config.write_text('target:\n  url: "generic://test"\n  tags: [alerts]\n')
+    (tmp_path / 'example.lua').write_text(
+        'function transform(event, ctx) return {message = event.text .. ":" .. ctx.route, tags = {"alerts"}} end'
+    )
+    monkeypatch.setenv('CONFIG_PATH', str(config))
+    monkeypatch.setenv('SCRIPTS_DIR', str(tmp_path))
+    monkeypatch.setenv('WEBHOOK_ROUTER_ENABLED', 'true')
+    spec = importlib.util.spec_from_file_location('combined_app', Path(__file__).parents[1] / 'shoutrrr-web.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    with patch.object(module.subprocess, 'run') as run:
+        response = module.app.test_client().post('/webhook/example/team', json={'text': 'hello'})
+    assert response.status_code == 200
+    assert response.json['status'] == 'sent'
+    assert response.json['shoutrrr']['status'] == 'success'
+    assert run.call_args.args[0] == ['shoutrrr', 'send', '--url', 'generic://test', '--message', 'hello:example/team']
+
+
+def test_local_delivery_reports_partial_and_failure(tmp_path, monkeypatch):
+    config = tmp_path / 'config.yml'
+    config.write_text('target:\n  url: "generic://test"\n  tags: [alerts]\n')
+    (tmp_path / 'example.lua').write_text(
+        'function transform(event, ctx) return {message="hello", tags={"alerts"}} end'
+    )
+    monkeypatch.setenv('CONFIG_PATH', str(config))
+    monkeypatch.setenv('SCRIPTS_DIR', str(tmp_path))
+    monkeypatch.setenv('WEBHOOK_ROUTER_ENABLED', 'true')
+    spec = importlib.util.spec_from_file_location('combined_failures', Path(__file__).parents[1] / 'shoutrrr-web.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    client = module.app.test_client()
+    with patch.object(module, 'send_notification', return_value=[{'success': True}, {'success': False}]):
+        partial = client.post('/webhook/example', json={})
+    assert partial.json['status'] == 'sent'
+    assert partial.json['shoutrrr']['status'] == 'partial_success'
+    with patch.object(module, 'send_notification', return_value=[]):
+        failure = client.post('/webhook/example', json={})
+    assert failure.json['status'] == 'send_failed'
+
+
+def test_router_disabled_by_default(tmp_path, monkeypatch):
+    config = tmp_path / 'config.yml'
+    config.write_text('target:\n  url: "generic://test"\n  is_default: true\n')
+    monkeypatch.setenv('CONFIG_PATH', str(config))
+    monkeypatch.delenv('WEBHOOK_ROUTER_ENABLED', raising=False)
+    spec = importlib.util.spec_from_file_location('combined_disabled', Path(__file__).parents[1] / 'shoutrrr-web.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.app.test_client().post('/webhook/example', json={}).status_code == 404
+
+
+def test_destination_urls_are_not_logged_during_startup(tmp_path, monkeypatch, caplog):
+    config = tmp_path / 'config.yml'
+    config.write_text('target:\n  url: "generic://secret-token"\n  tags: [alerts]\n')
+    monkeypatch.setenv('CONFIG_PATH', str(config))
+    monkeypatch.delenv('WEBHOOK_ROUTER_ENABLED', raising=False)
+    spec = importlib.util.spec_from_file_location('combined_logging', Path(__file__).parents[1] / 'shoutrrr-web.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    with patch.object(module.subprocess, 'run'):
+        module.verify_urls('shoutrrr', module.config)
+    assert 'secret-token' not in caplog.text

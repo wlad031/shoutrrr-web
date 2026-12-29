@@ -1,2 +1,4 @@
 flask
-git+https://github.com/wlad031/common-python.git@0.2.1
+PyYAML>=6
+common-python[flask,lua] @ git+https://github.com/wlad031/common-python.git@v0.5.1
+lupa>=2.5

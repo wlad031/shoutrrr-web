@@ -27,7 +27,7 @@ Shoutrrr is a powerful notification router that supports multiple services like 
 
 ### Security
 
-The application requires API key authentication. All requests must include an `X-Api-Key` header with a valid API key. API keys are stored in a text file (default: `api_keys.txt`), with one key per line.
+When `AUTH_ENABLED=1`, `/send` and `/notify` require an `X-Api-Key` header or `Authorization: token <key>`. API keys are stored in a text file (default: `api_keys.txt`), one key per line. Authentication is disabled by default. Webhook and script-read/test endpoints have separate access considerations described below.
 
 Example `api_keys.txt`:
 ```text
@@ -152,6 +152,12 @@ curl -X POST http://localhost:80/notify \
 JSON, URL-encoded and multipart forms accept a required non-empty string `body` and optional string `title` and `tag`. Plain `text/plain` bodies are also accepted. A title is prepended to the body with a newline. With no tag, the configured defaults are selected; `all` selects all configured destinations, and a single tag selects matching configured destinations. A successful response is HTTP 200 with JSON `{"error": null, "details": []}`. Invalid or unsupported input and no matching destinations return HTTP 400; a complete or partial delivery failure returns HTTP 424. Errors use the same JSON shape with a non-null `error`. Authentication failures retain the existing service response.
 
 This is not a full Apprise server: request-provided URLs, saved configurations, attachments, templates, tag expressions, query parameters, `X-Apprise-*` headers, streaming, HTML/Markdown, and notification types other than `info` are not supported and are rejected. Only `format: "text"` and `type: "info"` may be supplied. Responses are JSON rather than negotiated logs. Existing `/send` behavior is unchanged.
+
+### Webhook transforms
+
+Set `WEBHOOK_ROUTER_ENABLED=1` to enable the optional router and mount a directory of Lua scripts at `SCRIPTS_DIR` (default `/scripts`). The first path segment in `POST /webhook/<route>` selects `<segment>.lua`; the full route is available as `ctx.route`. Each script defines `transform(event, ctx)` and returns a table with non-empty `message`, optional `tags` (default `alerts`), and optional `send = false` to suppress delivery. Notifications use this application's configured destinations directly.
+
+The router also exposes `GET /scripts`, `GET /scripts/<name>`, `POST /scripts/<name>/test`, `PUT /scripts/<name>`, and `DELETE /scripts/<name>`. Writes and deletes require `ROUTER_ADMIN_TOKEN` and an `X-Admin-Token` or `Authorization: Bearer` header; with no admin token they are disabled. Script reads, tests, and webhook execution are unauthenticated, as in the standalone router. Restrict network access and do not store credentials in scripts. Mount the directory read-only when scripts are managed outside the application. Lua execution is subject to an allocation limit and a CPU-time hook; these are not a substitute for process isolation or ingress resource controls.
 
 ### Configuration
 

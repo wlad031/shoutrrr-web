@@ -24,6 +24,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY shoutrrr-web.py .
+COPY shoutrrr_web ./shoutrrr_web
 
 ENV PORT=80
 

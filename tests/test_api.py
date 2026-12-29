@@ -178,3 +178,17 @@ def test_configured_auth_loader_protects_apprise(client, app, tmp_path, monkeypa
         run.assert_not_called()
         assert client.post('/notify', json={'body': 'hello'}, headers=AUTH).status_code == 200
         run.assert_called_once()
+
+
+def test_legacy_truthy_auth_setting_and_invalid_token_response(client, app, tmp_path, monkeypatch):
+    keys = tmp_path / 'keys.txt'
+    keys.write_text('secret\n')
+    monkeypatch.setenv('AUTH_ENABLED', '0')
+    monkeypatch.setenv('API_KEYS_FILE', str(keys))
+    app.app.config.pop('auth_config', None)
+    response = client.post('/send', json={'message': 'hello'}, headers={'Authorization': 'Bearer secret'})
+    assert response.status_code == 401
+    assert response.json == {'status': 'error', 'message': 'Invalid token'}
+    assert client.post('/send', json={'message': 'hello'}).status_code == 401
+    with patch.object(app.subprocess, 'run'):
+        assert client.post('/send', json={'message': 'hello'}, headers=AUTH).status_code == 200

@@ -3,10 +3,12 @@ import os
 import json
 import yaml
 import re
-from flask import Flask, request, jsonify
-from common_python import (
+import hmac
+from functools import wraps
+from flask import Flask, request, jsonify, current_app
+from common_python.web import (
     configure_logging,
-    require_api_key,
+    load_api_keys,
     create_health_blueprint,
     log_request_info,
 )
@@ -16,6 +18,36 @@ configure_logging(app)
 health_bp = create_health_blueprint()
 app.register_blueprint(health_bp)
 app.before_request(log_request_info)
+
+
+def require_api_key(function):
+    """Preserve legacy authentication and response behavior without logging keys."""
+    @wraps(function)
+    def decorated(*args, **kwargs):
+        auth_config = current_app.config.get("auth_config")
+        if not auth_config:
+            enabled = bool(os.getenv("AUTH_ENABLED"))
+            keys = load_api_keys(os.getenv("API_KEYS_FILE", "api_keys.txt")) if enabled else []
+            auth_config = (enabled, keys)
+            current_app.config["auth_config"] = auth_config
+        enabled, keys = auth_config
+        if not enabled:
+            return function(*args, **kwargs)
+        authorization = request.headers.get("Authorization")
+        if authorization:
+            parts = authorization.split(" ")
+            if len(parts) != 2 or parts[0] != "token":
+                return jsonify({"status": "error", "message": "Invalid token"}), 401
+            api_key = parts[1]
+        else:
+            api_key = request.headers.get("X-Api-Key")
+        if not api_key:
+            return jsonify({"status": "error", "message": "Missing API key"}), 401
+        supplied = api_key.encode("utf-8")
+        if not any(hmac.compare_digest(supplied, key.encode("utf-8")) for key in keys):
+            return jsonify({"status": "error", "message": "Invalid API key"}), 401
+        return function(*args, **kwargs)
+    return decorated
 
 
 def load_config(config_path=None):
@@ -37,8 +69,7 @@ def load_config(config_path=None):
                     "is_default": service.get("is_default", False),
                     "tags": service.get("tags", []),
             }
-        config_string = yaml.dump(config_with_service_names, default_flow_style=False)
-        app.logger.info(f"Loaded configuration:\n{config_string}")
+        app.logger.info("Loaded %d configured notification services", len(config_with_service_names))
         return config_with_service_names
     except Exception as e:
         app.logger.error(f"Failed to load configuration from {config_path}: {str(e)}")
@@ -78,7 +109,7 @@ def verify_urls(shoutrrr, config):
             app.logger.error(f"Service {service.get('name')} has no URL")
             exit(1)
         try:
-            app.logger.info(f"Verifying URL:\n{url}")
+            app.logger.info("Verifying destination %s", service.get("name"))
             output = subprocess.run(
                 [shoutrrr, "verify", "--url", url],
                 stdout=subprocess.PIPE,
@@ -86,10 +117,10 @@ def verify_urls(shoutrrr, config):
                 text=True,
                 check=True,
             )
-            app.logger.info(f"Verification successful:\n{output.stdout}")
+            app.logger.info("Verification successful for destination %s", service.get("name"))
         except subprocess.CalledProcessError as e:
             app.logger.error(
-                f"Verification failed for URL: {url}. Error: {e.stderr.strip()}"
+                "Verification failed for destination %s", service.get("name")
             )
             exit(1)
 
@@ -154,7 +185,7 @@ def send_notification(shoutrrr, config, message, tags=None, *, independent_messa
             app.logger.info(f"Message sent successfully to {name}")
             res.append({"url": url, "success": True})
         except subprocess.CalledProcessError as e:
-            app.logger.error(f"Error sending message to {url}: {e.stderr.strip()}")
+            app.logger.error("Error sending message to destination %s", name)
             res.append({"url": url, "success": False})
     return res
 
@@ -250,6 +281,31 @@ def apprise_notify():
     if not all(result["success"] for result in results):
         return error("One or more notifications failed", 424)
     return jsonify({"error": None, "details": []}), 200
+
+
+class LocalDelivery:
+    """Deliver router payloads without an HTTP request to this application."""
+
+    def send(self, payload):
+        results = send_notification(shoutrrr, config, payload["message"], payload.get("tags"))
+        succeeded = sum(result["success"] for result in results)
+        if results and succeeded == len(results):
+            return {"status": "success", "message": "Notification sent"}
+        if succeeded:
+            return {"status": "partial_success", "message": "Notification sent",
+                    "success": succeeded, "failed": len(results) - succeeded}
+        raise OSError("Notification delivery failed")
+
+
+def register_webhooks(application):
+    from shoutrrr_web.router.config import Settings
+    from shoutrrr_web.router.web import create_blueprint
+
+    application.register_blueprint(create_blueprint(Settings.from_env(), LocalDelivery()))
+
+
+if os.getenv("WEBHOOK_ROUTER_ENABLED", "").lower() in ("1", "true", "yes", "on"):
+    register_webhooks(app)
 
 
 def main():
