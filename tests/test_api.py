@@ -165,3 +165,16 @@ def test_apprise_fanout_formats_each_destination_independently(client, app):
         response = client.post('/notify', json={'body': 'Alert!'}, headers=AUTH)
     assert response.status_code == 200
     assert [call.args[0][-1] for call in run.call_args_list] == ['Alert\\!', 'Alert!']
+
+
+def test_configured_auth_loader_protects_apprise(client, app, tmp_path, monkeypatch):
+    keys = tmp_path / 'keys.txt'
+    keys.write_text('secret\n')
+    monkeypatch.setenv('AUTH_ENABLED', '1')
+    monkeypatch.setenv('API_KEYS_FILE', str(keys))
+    app.app.config.pop('auth_config', None)
+    with patch.object(app.subprocess, 'run') as run:
+        assert client.post('/notify', json={'body': 'hello'}).status_code == 401
+        run.assert_not_called()
+        assert client.post('/notify', json={'body': 'hello'}, headers=AUTH).status_code == 200
+        run.assert_called_once()
