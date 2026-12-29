@@ -7,7 +7,7 @@
 
 ![Warning: This project is vibecoded](assets/badges/warning.svg)
 
-A Flask-based web interface for the [Shoutrrr](https://containrrr.dev/shoutrrr/) notification router, enabling HTTP-based access to various notification services.
+A Flask-based web interface for the [Shoutrrr](https://shoutrrr.nickfedor.com/) notification router, enabling HTTP-based access to various notification services. The container uses the [nicholas-fedor/shoutrrr](https://github.com/nicholas-fedor/shoutrrr) fork of the [original containrrr project](https://github.com/containrrr/shoutrrr).
 
 [Docker Hub](https://hub.docker.com/r/wlad031/shoutrrr-web) | [Changelog](CHANGELOG.md) | [Contributing](CONTRIBUTING.md)
 
@@ -220,7 +220,7 @@ The tests use temporary configuration and mock notification delivery; they do no
 SHOUTRRR_TEST_BINARY=/path/to/shoutrrr .venv/bin/python -m pytest -q
 ```
 
-The container image uses the maintained [nicholas-fedor/shoutrrr](https://github.com/nicholas-fedor/shoutrrr) fork, pinned to v0.29.0.
+The container image uses [nicholas-fedor/shoutrrr v0.29.0](https://github.com/nicholas-fedor/shoutrrr/releases/tag/v0.29.0). See the fork's [README](https://github.com/nicholas-fedor/shoutrrr#readme), [changelog](https://github.com/nicholas-fedor/shoutrrr/blob/main/CHANGELOG.md), and [documentation](https://shoutrrr.nickfedor.com/) for details and supported service URLs.
 
 ## Contributing
 
