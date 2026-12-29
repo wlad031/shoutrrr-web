@@ -27,7 +27,7 @@ Shoutrrr is a powerful notification router that supports multiple services like 
 
 ### Security
 
-When `AUTH_ENABLED=1`, `/send` and `/notify` require an `X-Api-Key` header or `Authorization: token <key>`. API keys are stored in a text file (default: `api_keys.txt`), one key per line. Authentication is disabled by default. Webhook and script-read/test endpoints have separate access considerations described below.
+When `AUTH_ENABLED` is set to any non-empty value (including `0`), `/send` and `/notify` require an `X-Api-Key` header or `Authorization: token <key>`. API keys are stored in a text file (default: `api_keys.txt`), one key per line. Authentication is disabled only when `AUTH_ENABLED` is unset or empty. Webhook and script-read/test endpoints have separate access considerations described below.
 
 Example `api_keys.txt`:
 ```text
