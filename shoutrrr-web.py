@@ -131,7 +131,7 @@ def choose_services(config, tags=None):
     return result
 
 
-def send_notification(shoutrrr, config, message, tags=None):
+def send_notification(shoutrrr, config, message, tags=None, *, independent_messages=False):
     """Send a notification using the shoutrrr binary based on tags."""
 
     target_services = choose_services(config, tags)
@@ -141,9 +141,11 @@ def send_notification(shoutrrr, config, message, tags=None):
         url = service.get("url")
         try:
             app.logger.info(f"Sending message to {name}:\n{message}")
-            message = prepare_message(message, service)
+            prepared_message = prepare_message(message, service)
+            if not independent_messages:
+                message = prepared_message
             subprocess.run(
-                [shoutrrr, "send", "--url", url, "--message", message],
+                [shoutrrr, "send", "--url", url, "--message", prepared_message],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,
@@ -222,6 +224,13 @@ def apprise_notify():
         return error("A non-empty body is required")
     if not isinstance(title, str) or not isinstance(tag, str):
         return error("Title and tag must be strings")
+    try:
+        for text in (body, title):
+            if "\x00" in text:
+                raise ValueError("NUL in text")
+            os.fsencode(text)
+    except (UnicodeError, ValueError):
+        return error("Body and title must be valid subprocess text")
     if data.get("type", "info") != "info" or data.get("format", "text") != "text":
         return error("Only info notifications in text format are supported")
     if tag and tag != "all" and not re.fullmatch(r"[A-Za-z0-9_.-]+", tag):
@@ -232,7 +241,7 @@ def apprise_notify():
         if tag == "all" else config
     )
     try:
-        results = send_notification(shoutrrr, selected_config, message, [tag] if tag and tag != "all" else None)
+        results = send_notification(shoutrrr, selected_config, message, [tag] if tag and tag != "all" else None, independent_messages=True)
     except OSError:
         app.logger.exception("Unable to execute notification delivery")
         return error("One or more notifications failed", 424)

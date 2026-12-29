@@ -144,3 +144,24 @@ def test_apprise_accepts_wildcard_accept_header(client, app):
     with patch.object(app.subprocess, 'run'):
         response = client.post('/notify', json={'body': 'hello'}, headers={**AUTH, 'Accept': '*/*'})
     assert response.status_code == 200
+
+
+@pytest.mark.parametrize('field,value', [('body', 'invalid\x00text'), ('body', '\ud800'), ('title', 'invalid\x00title'), ('title', '\ud800')])
+def test_apprise_invalid_subprocess_text_is_json_error(client, app, field, value):
+    payload = {'body': 'hello', field: value}
+    with patch.object(app.subprocess, 'run', side_effect=ValueError('bad argument')) as run:
+        response = client.post('/notify', json=payload, headers=AUTH)
+    assert response.status_code == 400
+    assert response.is_json and isinstance(response.json['error'], str)
+    run.assert_not_called()
+
+
+def test_apprise_fanout_formats_each_destination_independently(client, app):
+    app.config = {
+        'telegram': {'url': 'telegram://test?parseMode=MarkdownV2', 'is_default': True},
+        'generic': {'url': 'generic://test', 'is_default': True},
+    }
+    with patch.object(app.subprocess, 'run') as run:
+        response = client.post('/notify', json={'body': 'Alert!'}, headers=AUTH)
+    assert response.status_code == 200
+    assert [call.args[0][-1] for call in run.call_args_list] == ['Alert\\!', 'Alert!']
